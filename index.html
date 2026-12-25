@@ -369,4 +369,28 @@ $('#vadd').onclick=()=>{
  dlg.close();toggle(true);
 };
 paint();
-</script></body></html>
+</script><script src="config.js"></script>
+<script>
+(async()=>{
+const C=window.SB||{};if(!C.url||!C.key)return;
+const api=(path,o={})=>fetch(C.url+'/rest/v1/'+path,{...o,headers:{apikey:C.key,'Content-Type':'application/json'}}).then(r=>{if(!r.ok)throw r;return r.text()}).then(t=>t&&JSON.parse(t));
+let rows;try{rows=await api('products?select=*&order=c,id&limit=1000')}catch{return}
+if(!rows.length)return;
+goods.length=0;for(const k in byId)delete byId[k];
+for(const r of rows){const g={...r,id:String(r.id),off:!r.in_stock||r.stock<1,e:r.img?`<img src="${esc(r.img)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`:esc(r.e)};goods.push(g);byId[g.id]=g}
+ALIASES.length=0;ALIASES.push(...goods.flatMap(g=>(WORDS[g.id]||norm(g.t).split(' ').map(w=>w.length>4?w.slice(0,-1):w+'=').join(' ')).split(';').map(a=>({id:g.id,w:a.split(' ')}))));
+cart=readCart();for(const id in cart)if(byId[id].off)delete cart[id];
+const paint0=paint,change0=change;
+paint=()=>{paint0();document.querySelectorAll('[data-q]').forEach(el=>{if(byId[el.dataset.q]?.off)el.innerHTML='<small>Нет в наличии</small>'})};
+change=(id,d)=>{if(d>0&&byId[id].off){toast('Нет в наличии');return}change0(id,d)};
+catalog();
+let sent='';
+$('#order').addEventListener('submit',e=>{
+ const f=e.target.elements;if(e.target.querySelector('.err').textContent||!Object.keys(cart).length)return;
+ const body=JSON.stringify({p_name:f.name.value.trim(),p_phone:f.phone.value.trim(),p_address:f.address.value.trim(),p_comment:f.comment.value.trim(),p_items:Object.entries(cart).map(([id,qty])=>({id:+id,qty}))});
+ if(body===sent)return;sent=body;
+ api('rpc/create_order',{method:'POST',keepalive:true,body}).catch(()=>{sent='';toast('Заказ не записан в базу, отправьте его в WhatsApp')});
+});
+})();
+</script>
+</body></html>
